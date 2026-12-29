@@ -84,7 +84,7 @@ export function validateDisplayResult(
 export function getResultPlaceholder(scoreType: string): string {
   switch (scoreType) {
     case "Time":
-      return "e.g. 10:44";
+      return "type 1044 for 10:44";
     case "Reps":
       return "e.g. 42";
     case "Load":

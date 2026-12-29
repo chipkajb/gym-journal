@@ -18,13 +18,6 @@ export type Round = {
   diffVsPrevSec: number | null;
 };
 
-export function parseMmSs(val: string): number {
-  const parts = val.split(":").map(Number);
-  if (parts.length === 2) return (parts[0] ?? 0) * 60 + (parts[1] ?? 0);
-  if (parts.length === 1) return parts[0] ?? 0;
-  return 0;
-}
-
 /** Parses display strings like `m:ss`, `mm:ss`, or `h:mm:ss` into total seconds. */
 export function parseDisplayTime(val: string): number {
   const trimmed = val.trim();
