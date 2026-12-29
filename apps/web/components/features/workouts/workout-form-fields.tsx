@@ -2,6 +2,7 @@
 
 import type { Dispatch, SetStateAction } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
+import { ClockInput } from "@/components/ui/clock-input";
 import { maskClockInput } from "@/lib/duration";
 import { getResultPlaceholder } from "@/lib/workout-utils";
 
@@ -111,6 +112,15 @@ export function ScoreFields({
     );
   }
 
+  const resultProps = {
+    id: "bestResultDisplay",
+    value: bestResultDisplay,
+    "aria-invalid": !!displayError,
+    "aria-describedby": displayError ? "bestResultDisplay-error" : undefined,
+    className: `${inputClass} ${displayError ? "border-red-400 dark:border-red-500" : ""}`,
+    placeholder: scoreType ? getResultPlaceholder(scoreType) : "e.g. 10:44, 5+2, 225",
+  };
+
   return (
     <>
       <div>
@@ -123,16 +133,11 @@ export function ScoreFields({
             </span>
           )}
         </label>
-        <input
-          id="bestResultDisplay"
-          type="text"
-          value={bestResultDisplay}
-          onChange={(e) => setBestResultDisplay(e.target.value)}
-          aria-invalid={!!displayError}
-          aria-describedby={displayError ? "bestResultDisplay-error" : undefined}
-          className={`${inputClass} ${displayError ? "border-red-400 dark:border-red-500" : ""}`}
-          placeholder={scoreType ? getResultPlaceholder(scoreType) : "e.g. 10:44, 5+2, 225"}
-        />
+        {scoreType === "Time" ? (
+          <ClockInput {...resultProps} onValueChange={setBestResultDisplay} />
+        ) : (
+          <input {...resultProps} type="text" onChange={(e) => setBestResultDisplay(e.target.value)} />
+        )}
         {displayError && (
           <p id="bestResultDisplay-error" className="mt-1 text-xs text-red-600 dark:text-red-400">
             {displayError}

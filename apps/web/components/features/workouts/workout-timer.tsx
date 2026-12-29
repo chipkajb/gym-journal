@@ -3,12 +3,12 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { Play, Pause, RotateCcw, StopCircle, Check, X, Plus } from "lucide-react";
 import { formatClock } from "@/lib/duration";
+import { ClockInput } from "@/components/ui/clock-input";
 import {
   adjustRoundsAfterTimeTrim,
   buildFinalTimerResult,
   buildRoundsNoteFromRounds,
   parseDisplayTime,
-  parseMmSs,
   recomputeRoundDiffs,
   type Round,
   type TimerMode,
@@ -64,7 +64,9 @@ export function WorkoutTimer({
   const [amrapDuration, setAmrapDuration] = useState(initialConfig.amrapDuration ?? 1200);
   const [amrapInput, setAmrapInput] = useState(formatClock(initialConfig.amrapDuration ?? 1200));
   const [tabataWork, setTabataWork] = useState(initialConfig.tabataWork ?? 20);
+  const [tabataWorkInput, setTabataWorkInput] = useState(formatClock(initialConfig.tabataWork ?? 20));
   const [tabataRest, setTabataRest] = useState(initialConfig.tabataRest ?? 10);
+  const [tabataRestInput, setTabataRestInput] = useState(formatClock(initialConfig.tabataRest ?? 10));
   const [tabataRounds, setTabataRounds] = useState(initialConfig.tabataRounds ?? 8);
   const [emomInterval, setEmomInterval] = useState(initialConfig.emomInterval ?? 60);
   const [emomIntervalInput, setEmomIntervalInput] = useState(
@@ -450,11 +452,10 @@ export function WorkoutTimer({
           {mode === "fortime" && (
             <div className="flex items-center gap-3 text-sm">
               <label className="text-muted-foreground shrink-0">Time cap (mm:ss):</label>
-              <input
-                type="text"
+              <ClockInput
                 value={timeCapInput}
-                onChange={(e) => setTimeCapInput(e.target.value)}
-                onBlur={() => setTimeCap(parseMmSs(timeCapInput))}
+                onValueChange={setTimeCapInput}
+                onBlur={() => setTimeCap(parseDisplayTime(timeCapInput))}
                 placeholder="none"
                 className="w-24 px-2 py-1 border border-border rounded bg-background text-foreground text-center"
               />
@@ -465,11 +466,10 @@ export function WorkoutTimer({
           {mode === "amrap" && (
             <div className="flex items-center gap-3 text-sm">
               <label className="text-muted-foreground shrink-0">Duration (mm:ss):</label>
-              <input
-                type="text"
+              <ClockInput
                 value={amrapInput}
-                onChange={(e) => setAmrapInput(e.target.value)}
-                onBlur={() => setAmrapDuration(parseMmSs(amrapInput))}
+                onValueChange={setAmrapInput}
+                onBlur={() => setAmrapDuration(parseDisplayTime(amrapInput))}
                 className="w-24 px-2 py-1 border border-border rounded bg-background text-foreground text-center"
               />
             </div>
@@ -478,23 +478,25 @@ export function WorkoutTimer({
           {mode === "tabata" && (
             <div className="grid grid-cols-3 gap-3 text-sm">
               <div>
-                <label className="block text-xs text-muted-foreground mb-1">Work (sec)</label>
-                <input
-                  type="number"
-                  value={tabataWork}
-                  onChange={(e) => setTabataWork(Number(e.target.value))}
+                <label className="block text-xs text-muted-foreground mb-1">Work (mm:ss)</label>
+                <ClockInput
+                  value={tabataWorkInput}
+                  onValueChange={(v) => {
+                    setTabataWorkInput(v);
+                    setTabataWork(Math.max(1, parseDisplayTime(v)));
+                  }}
                   className="w-full px-2 py-1 border border-border rounded bg-background text-foreground text-center"
-                  min={1}
                 />
               </div>
               <div>
-                <label className="block text-xs text-muted-foreground mb-1">Rest (sec)</label>
-                <input
-                  type="number"
-                  value={tabataRest}
-                  onChange={(e) => setTabataRest(Number(e.target.value))}
+                <label className="block text-xs text-muted-foreground mb-1">Rest (mm:ss)</label>
+                <ClockInput
+                  value={tabataRestInput}
+                  onValueChange={(v) => {
+                    setTabataRestInput(v);
+                    setTabataRest(parseDisplayTime(v));
+                  }}
                   className="w-full px-2 py-1 border border-border rounded bg-background text-foreground text-center"
-                  min={0}
                 />
               </div>
               <div>
@@ -516,12 +518,11 @@ export function WorkoutTimer({
                 <label className="block text-xs text-muted-foreground mb-1">
                   Interval (mm:ss) — any length
                 </label>
-                <input
-                  type="text"
+                <ClockInput
                   value={emomIntervalInput}
-                  onChange={(e) => setEmomIntervalInput(e.target.value)}
+                  onValueChange={setEmomIntervalInput}
                   onBlur={() => {
-                    const v = parseMmSs(emomIntervalInput);
+                    const v = parseDisplayTime(emomIntervalInput);
                     setEmomInterval(Math.max(1, v));
                   }}
                   className="w-full px-2 py-1 border border-border rounded bg-background text-foreground text-center"
@@ -613,13 +614,10 @@ export function WorkoutTimer({
                 >
                   Adjust time (then Use this time)
                 </label>
-                <input
+                <ClockInput
                   id="finish-time-edit"
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="off"
                   value={finishTimeInput}
-                  onChange={(e) => setFinishTimeInput(e.target.value)}
+                  onValueChange={setFinishTimeInput}
                   placeholder="m:ss or h:mm:ss"
                   className="w-full font-mono text-center text-lg font-bold text-foreground bg-background border border-border rounded-lg px-3 py-2"
                 />
