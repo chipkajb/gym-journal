@@ -21,7 +21,7 @@ This directory contains additional project documentation.
 | `NEXTAUTH_URL` | Yes | Public URL of the app |
 | `ANTHROPIC_API_KEY` | Optional | Claude API key for AI workout name generator |
 | `POSTGRES_PASSWORD` | Docker only | Postgres password used by docker-compose |
-| `TAILSCALE_IP` | Docker only | Tailscale IP for home server binding |
+| `COMPOSE_PROFILES` | Docker only | `ts` starts the Tailscale Funnel sidecar |
 
 ## New features (April 2026)
 

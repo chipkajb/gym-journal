@@ -16,7 +16,7 @@ sudo bash deploy/setup.sh
 ```
 
 `deploy/setup.sh` will:
-- Detect your Tailscale IP automatically
+- Ask for the public address of the app
 - Auto-generate `NEXTAUTH_SECRET` and `POSTGRES_PASSWORD` (or let you set your own)
 - Write a `.env` file with `chmod 600`
 - Build the Docker image
@@ -74,8 +74,7 @@ By the end of this guide:
 **If you have Starlink:**
 
 - **No port forwarding or public IP** — Starlink uses CGNAT and doesn't offer traditional port forwarding
-- Remote access via **Tailscale** (private mesh VPN): only your devices can reach the app at `http://100.x.x.x:3001`. No public URL, no HTTPS setup needed
-- PWA "install to home screen" works on HTTP over Tailscale on most devices
+- Remote access via **Tailscale Funnel**: a public HTTPS address, `https://gym-journal.<tailnet>.ts.net`, that works without Tailscale on the phone
 
 **For everyone:**
 
@@ -147,7 +146,7 @@ This app uses two containers: one for the Next.js web app, one for the PostgreSQ
 ### What is Dynamic DNS?
 **Non-Starlink:** Your home internet has an IP address (like `98.234.11.45`) that changes periodically. A domain like `yourname.duckdns.org` points to your current IP; DuckDNS updates it automatically.
 
-**Starlink:** Many Starlink connections use **CGNAT** (Carrier-Grade NAT): you don't get a unique public IP, so the internet can't connect *in* to your home. Port forwarding and dynamic DNS won't help. Instead you use **Tailscale**: a private mesh so your devices reach each other over an encrypted tunnel. Only devices you add to Tailscale can reach your server.
+**Starlink:** Many Starlink connections use **CGNAT** (Carrier-Grade NAT): you don't get a unique public IP, so the internet can't connect *in* to your home. Port forwarding and dynamic DNS won't help. Instead you use **Tailscale Funnel**: Tailscale accepts public HTTPS traffic for you and passes it to your server through a tunnel.
 
 ### What is a Firewall?
 UFW (Uncomplicated Firewall) is software on your server that blocks all network traffic except what you explicitly allow (like SSH and HTTPS).
@@ -458,7 +457,7 @@ sudo systemctl restart sshd
 UFW blocks all inbound traffic by default. We'll only open what's needed.
 
 **Non-Starlink:** Open SSH and HTTP/HTTPS (for Caddy).
-**Starlink:** Open SSH; open port 3001 so Tailscale clients can reach the app.
+**Starlink:** Open SSH only; Funnel needs no open port.
 
 ```bash
 sudo apt install ufw -y
@@ -473,10 +472,6 @@ sudo ufw allow 22/tcp        # Change to 2222/tcp if you changed SSH port
 # Non-Starlink: allow HTTP and HTTPS (for Caddy)
 sudo ufw allow 80/tcp
 sudo ufw allow 443/tcp
-
-# Starlink (Tailscale only): allow Gym Journal so Tailscale clients can reach it
-# Uncomment the next line if you're on Starlink and using Tailscale:
-# sudo ufw allow 3001/tcp
 
 # Enable the firewall
 sudo ufw enable
@@ -696,24 +691,14 @@ You can find your public IP at [ifconfig.me](https://ifconfig.me).
 
 ## Step 7 (Starlink) — Remote Access Without Port Forwarding
 
-**Starlink only.** Use **Tailscale** — your server and your devices join a private mesh so only you can reach the app.
+**Starlink only.** The `tailscale` service in `docker-compose.yml` is its own Tailscale node and publishes the app with **Funnel**.
 
-**On the server:**
+1. In the [Tailscale admin console](https://login.tailscale.com/admin), turn on **DNS → HTTPS Certificates**, and allow Funnel for your devices under **Access controls** (`nodeAttrs`, attribute `funnel`).
+2. Set `COMPOSE_PROFILES=ts` and `NEXTAUTH_URL=https://gym-journal.<tailnet>.ts.net` in `.env`. (`setup.sh` does this when you give it that address.)
+3. Start the app, then open the login link printed by `docker logs gymjournal-tailscale`. The container gives up and restarts after 60 seconds, so use the newest link, promptly. If a late click leaves a dead `gym-journal` device in the console, remove it first or the new one is named `gym-journal-1`. The node stays logged in after that. In the console, choose **Disable key expiry** for it.
+4. Run `deploy/funnel-check.sh`. It must print `OK` (public DNS can take a few minutes).
 
-```bash
-# Install Tailscale
-curl -fsSL https://tailscale.com/install.sh | sh
-sudo tailscale up
-```
-
-Follow the link printed by `tailscale up` to log in. Note your server's Tailscale IP (e.g. `100.101.102.103`) — you'll use it to open Gym Journal and for SSH from other machines.
-
-**On each device where you want Gym Journal (phone, laptop):**
-
-- **Phone:** Install the Tailscale app from the App Store or Play Store, log in with the same account.
-- **Computer:** Install from [tailscale.com/download](https://tailscale.com/download) and log in.
-
-**Access Gym Journal:** In a browser, use `http://100.x.x.x:3001` (replace with your server's Tailscale IP). Tailscale encrypts traffic between devices so HTTP is acceptable here.
+Open the address on your phone; Tailscale is not needed there.
 
 **After this step,** continue to **Step 9 — Clone the Repo and Configure Environment**. Starlink users **skip Step 8** (Caddy).
 
@@ -866,8 +851,9 @@ POSTGRES_PASSWORD=your_generated_db_password_here
 # NextAuth secret (generated above — must be 32+ characters)
 NEXTAUTH_SECRET=your_generated_nextauth_secret_here
 
-# Use your server's Tailscale IP and port 3001
-NEXTAUTH_URL=http://100.101.102.103:3001
+# Use your Funnel address
+NEXTAUTH_URL=https://gym-journal.<tailnet>.ts.net
+COMPOSE_PROFILES=ts
 
 # Production mode
 NODE_ENV=production
@@ -899,11 +885,10 @@ services:
 
     ports:
       # Non-Starlink: only bind to localhost (Caddy proxies from outside)
-      # Starlink: change to "3001:3001" so Tailscale clients can reach it
       - "127.0.0.1:3001:3001"
 ```
 
-> **Starlink users:** Change `"127.0.0.1:3001:3001"` to `"3001:3001"` so that Tailscale clients on your other devices can reach the app. Only devices enrolled in your Tailscale network can connect, so this is safe.
+> **Starlink users:** Keep the loopback binding; the Tailscale sidecar reaches the app over the Compose network.
 
 ### 10.2 Build and Start the App
 
@@ -948,7 +933,7 @@ Navigate to your app URL in a browser:
 | Path | URL |
 |------|-----|
 | **Non-Starlink** | `https://mygymjournal.duckdns.org` |
-| **Starlink (Tailscale)** | `http://YOUR_TAILSCALE_IP:3001` (e.g. `http://100.101.102.103:3001`) |
+| **Starlink (Tailscale)** | `https://gym-journal.<tailnet>.ts.net` |
 
 > **Note (non-Starlink):** If the certificate isn't ready yet (1–2 minutes after first access), try again. You can also test locally first at `http://192.168.1.105:3001` (dedicated server) or `http://localhost:3001` (same computer).
 
@@ -964,7 +949,7 @@ Navigate to your app URL in a browser:
 
 **Non-Starlink:** On your phone, **switch to mobile data** (not home WiFi), then open `https://mygymjournal.duckdns.org`. If you see the Gym Journal login page, everything is working end-to-end.
 
-**Starlink (Tailscale):** On your phone, ensure the Tailscale app is connected and logged in with the same account as the server. Then open `http://YOUR_TAILSCALE_IP:3001` in a browser — you should reach the login page.
+**Starlink (Tailscale):** Open `https://gym-journal.<tailnet>.ts.net` in a browser on your phone — you should reach the login page. Tailscale is not needed on the phone.
 
 ### 11.4 Confirm Database Persistence
 
@@ -1014,7 +999,7 @@ The app now appears on your home screen.
 - In Chrome or Edge, visit your DuckDNS URL and look for the install icon (monitor with down arrow) in the address bar. Click it → **Install**.
 - In Firefox, PWA install support is limited — use the browser tab directly.
 
-**Starlink:** In Chrome or Edge, visit `http://YOUR_TAILSCALE_IP:3001` and use the install icon in the address bar if it appears. Otherwise, just use the browser tab and bookmark it.
+**Starlink:** In Chrome or Edge, visit `https://gym-journal.<tailnet>.ts.net` and use the install icon in the address bar if it appears. Otherwise, just use the browser tab and bookmark it.
 
 ### On Your Home Network (Local Access)
 
@@ -1026,7 +1011,7 @@ The app now appears on your home screen.
 
 Replace `192.168.1.105` with your server's actual static IP.
 
-**Starlink:** When home, use the same Tailscale URL (`http://YOUR_TAILSCALE_IP:3001`); traffic stays on Tailscale. You can also use the server's local IP directly: `http://192.168.1.105:3001` if you're on the same WiFi.
+**Starlink:** When home, use the same Tailscale URL (`https://gym-journal.<tailnet>.ts.net`).
 
 ---
 
@@ -1260,8 +1245,8 @@ Before considering your setup "done", verify the following. Items marked *(non-S
 **Starlink only:**
 
 - [ ] Tailscale is installed on the server and on each device you use for Gym Journal
-- [ ] You can reach Gym Journal at `http://YOUR_TAILSCALE_IP:3001` from a device on Tailscale
-- [ ] `NEXTAUTH_URL` is set to `http://YOUR_TAILSCALE_IP:3001`
+- [ ] You can reach Gym Journal at `https://gym-journal.<tailnet>.ts.net` from a phone with Tailscale off
+- [ ] `NEXTAUTH_URL` is set to `https://gym-journal.<tailnet>.ts.net`
 
 ---
 

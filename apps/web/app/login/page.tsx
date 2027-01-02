@@ -43,7 +43,11 @@ function LoginForm() {
         ),
       ]);
       if (res?.error) {
-        setError("Invalid email or password.");
+        setError(
+          res.error === "TooManyAttempts"
+            ? "Too many attempts. Try again in 15 minutes."
+            : "Invalid email or password."
+        );
         return;
       }
       if (!res?.ok) {

@@ -4,6 +4,8 @@ import GoogleProvider from "next-auth/providers/google";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
+import { allowLoginAttempt, clearLoginAttempts } from "@/lib/login-throttle";
+import { isRegistrationOpen } from "@/lib/registration";
 
 if (!process.env.NEXTAUTH_SECRET) {
   throw new Error(
@@ -30,8 +32,11 @@ export const authOptions: NextAuthOptions = {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         if (!credentials?.email || !credentials?.password) return null;
+        // Tailscale sets this header itself, so a client cannot spoof it through Funnel.
+        const ip = String(req.headers?.["x-forwarded-for"] ?? "unknown");
+        if (!allowLoginAttempt(ip)) throw new Error("TooManyAttempts");
         const user = await prisma.user.findUnique({
           where: { email: String(credentials.email) },
         });
@@ -41,6 +46,7 @@ export const authOptions: NextAuthOptions = {
           user.password
         );
         if (!ok) return null;
+        clearLoginAttempts(ip);
         return {
           id: user.id,
           email: user.email,
@@ -51,6 +57,13 @@ export const authOptions: NextAuthOptions = {
     }),
   ],
   callbacks: {
+    // Google sign-in would otherwise create accounts while registration is closed.
+    async signIn({ user, account }) {
+      if (account?.provider === "credentials") return true;
+      if (!user.email) return false;
+      const known = await prisma.user.findUnique({ where: { email: user.email } });
+      return known !== null || (await isRegistrationOpen());
+    },
     async jwt({ token, user }) {
       if (user) {
         token.id = user.id;

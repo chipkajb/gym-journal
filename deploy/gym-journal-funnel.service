@@ -1,0 +1,10 @@
+[Unit]
+Description=Gym Journal public address check
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/gym-journal/deploy/funnel-watch.sh
+StandardOutput=journal
+StandardError=journal

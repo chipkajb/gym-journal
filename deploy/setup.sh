@@ -30,12 +30,6 @@ if ! docker compose version &>/dev/null; then
   exit 1
 fi
 
-if ! command -v tailscale &>/dev/null; then
-  echo "Error: Tailscale is not installed. Install it first:" >&2
-  echo "  curl -fsSL https://tailscale.com/install.sh | sh" >&2
-  exit 1
-fi
-
 if ! command -v openssl &>/dev/null; then
   echo "Error: openssl is not installed. Run: apt-get install -y openssl" >&2
   exit 1
@@ -44,26 +38,18 @@ fi
 echo "All prerequisites found."
 echo ""
 
-# Detect Tailscale IP
-echo "Detecting Tailscale IP..."
-TAILSCALE_IP="$(tailscale ip -4 2>/dev/null || true)"
-if [[ -z "$TAILSCALE_IP" ]]; then
-  echo "Warning: Could not detect Tailscale IP. Is Tailscale connected?" >&2
-  TAILSCALE_IP="127.0.0.1"
-else
-  echo "Tailscale IP: $TAILSCALE_IP"
-fi
-echo ""
-
 # Prompt for NEXTAUTH_SECRET
 DEFAULT_SECRET="$(openssl rand -base64 32)"
 read -rp "NEXTAUTH_SECRET [auto-generated, press Enter to accept]: " INPUT_SECRET
 NEXTAUTH_SECRET="${INPUT_SECRET:-$DEFAULT_SECRET}"
 
-# Prompt for NEXTAUTH_URL
-DEFAULT_URL="http://${TAILSCALE_IP}:3001"
+# Public address. A *.ts.net address also starts the Tailscale Funnel sidecar.
+echo "For Tailscale Funnel use https://gym-journal.<your-tailnet>.ts.net (admin console -> DNS shows the tailnet name)."
+DEFAULT_URL="http://localhost:3001"
 read -rp "NEXTAUTH_URL [default: $DEFAULT_URL]: " INPUT_URL
 NEXTAUTH_URL="${INPUT_URL:-$DEFAULT_URL}"
+COMPOSE_PROFILES=""
+if [[ "$NEXTAUTH_URL" == *.ts.net* ]]; then COMPOSE_PROFILES="ts"; fi
 
 # Prompt for POSTGRES_PASSWORD
 DEFAULT_PG_PASS="$(openssl rand -base64 24 | tr -dc 'a-zA-Z0-9' | head -c 32)"
@@ -82,7 +68,7 @@ echo ""
 ENV_FILE="$PROJECT_DIR/.env"
 echo "Writing $ENV_FILE ..."
 cat > "$ENV_FILE" <<EOF
-TAILSCALE_IP=${TAILSCALE_IP}
+COMPOSE_PROFILES=${COMPOSE_PROFILES}
 NEXTAUTH_SECRET=${NEXTAUTH_SECRET}
 NEXTAUTH_URL=${NEXTAUTH_URL}
 POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
@@ -115,6 +101,9 @@ install_unit "$SCRIPT_DIR/gym-journal-backup.service" "$SYSTEMD_DIR/gym-journal-
 cp "$SCRIPT_DIR/gym-journal-backup.timer" "$SYSTEMD_DIR/gym-journal-backup.timer"
 chmod 644 "$SYSTEMD_DIR/gym-journal-backup.timer"
 
+install_unit "$SCRIPT_DIR/gym-journal-funnel.service" "$SYSTEMD_DIR/gym-journal-funnel.service"
+install_unit "$SCRIPT_DIR/gym-journal-funnel.timer" "$SYSTEMD_DIR/gym-journal-funnel.timer"
+
 systemctl daemon-reload
 systemctl enable gym-journal.service
 echo "Enabled gym-journal.service"
@@ -127,6 +116,10 @@ echo ""
 # Start the app
 echo "Starting gym-journal..."
 systemctl start gym-journal.service
+if [[ "$COMPOSE_PROFILES" == "ts" ]]; then
+  systemctl enable --now gym-journal-funnel.timer
+  echo "First run: open the login link from 'docker logs gymjournal-tailscale' to add the node to your tailnet."
+fi
 echo ""
 
 echo "=== Setup complete! ==="
