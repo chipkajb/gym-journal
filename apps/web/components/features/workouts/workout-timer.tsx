@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { useScreenWakeLock } from "@/hooks/use-screen-wake-lock";
 import { Play, Pause, RotateCcw, StopCircle, Check, X, Plus } from "lucide-react";
 import { formatClock } from "@/lib/duration";
 import { ClockInput } from "@/components/ui/clock-input";
@@ -99,6 +100,8 @@ export function WorkoutTimer({
   });
 
   const mainClockActive = running && !inCountdown;
+
+  useScreenWakeLock(running);
 
   useEffect(() => {
     if (!running) {

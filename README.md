@@ -117,7 +117,7 @@ gym-journal/
 │   │   └── seed.ts
 │   └── config/                 # Shared ESLint and TypeScript configs
 ├── deploy/                     # Home server deployment scripts
-│   ├── setup.sh                # One-time setup (Tailscale + systemd + secrets)
+│   ├── setup.sh                # One-time setup (Funnel + systemd + secrets)
 │   ├── redeploy.sh             # Rebuild & restart
 │   ├── backup.sh               # PostgreSQL pg_dump with 7-day rotation
 │   ├── gym-journal.service     # systemd service unit
@@ -200,7 +200,7 @@ See `packages/database/prisma/schema.prisma` for the complete schema.
 
 The `deploy/` directory contains scripts for running Gym Journal on a home server with systemd and daily backups.
 
-**One-command setup** (requires Docker and Tailscale already installed):
+**One-command setup** (requires Docker):
 
 ```bash
 git clone https://github.com/yourusername/gym-journal /opt/gym-journal
@@ -208,7 +208,9 @@ cd /opt/gym-journal
 sudo bash deploy/setup.sh
 ```
 
-`setup.sh` auto-detects your Tailscale IP, generates secrets, writes `.env` with `chmod 600`, builds the Docker image, and installs the systemd service + daily backup timer.
+`setup.sh` asks for the public address, generates secrets, writes `.env` with `chmod 600`, builds the Docker image, and installs the systemd service + daily backup timer.
+
+**Public access:** the app runs as its own Tailscale node, published with Funnel at `https://gym-journal.<tailnet>.ts.net`, so a phone needs no Tailscale connection. HTTPS is also what lets the timer keep the screen on. Registration closes after the first account. If the address stops working, run `deploy/funnel-check.sh`; `gym-journal-funnel.timer` runs it every 10 minutes and restarts the sidecar when needed.
 
 **Rebuild after updates:**
 

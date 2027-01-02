@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
+import { isRegistrationOpen } from "@/lib/registration";
 
 const registerSchema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -11,6 +12,9 @@ const registerSchema = z.object({
 
 export async function POST(request: Request) {
   try {
+    if (!(await isRegistrationOpen())) {
+      return NextResponse.json({ error: "Registration is closed." }, { status: 403 });
+    }
     const body = await request.json();
     const parsed = registerSchema.safeParse(body);
     if (!parsed.success) {
